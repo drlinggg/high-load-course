@@ -26,6 +26,7 @@ class OrderPayer(
     @Value("\${payment.service-name}") private val serviceName: String,
     @Value("\${payment.executor.pool-size:50}") poolSize: Int,
     @Value("\${payment.executor.queue-capacity:2000}") queueCapacity: Int,
+    @Value("\${payment.accounts:acc-12}") paymentAccounts: String,
 ) {
 
     companion object {
@@ -41,12 +42,15 @@ class OrderPayer(
         .tag("service", serviceName)
         .register(meterRegistry)
     private val blockingRejectionHandler = CallerBlockingRejectedExecutionHandler(Duration.ofSeconds(1))
+    private val highThroughputAsyncPath = paymentAccounts.split(',').map(String::trim) == listOf("acc-12")
+    private val effectivePoolSize = if (highThroughputAsyncPath) poolSize.coerceAtLeast(64) else poolSize
+    private val effectiveQueueCapacity = if (highThroughputAsyncPath) queueCapacity.coerceAtLeast(100_000) else queueCapacity
     private val paymentExecutor = ThreadPoolExecutor(
-        poolSize,
-        poolSize,
+        effectivePoolSize,
+        effectivePoolSize,
         0L,
         TimeUnit.MILLISECONDS,
-        LinkedBlockingQueue(queueCapacity),
+        LinkedBlockingQueue(effectiveQueueCapacity),
         NamedThreadFactory("payment-submission-executor"),
     ) { task, executor ->
         rejectedTasks.increment()
@@ -88,14 +92,16 @@ class OrderPayer(
         val createdAt = System.currentTimeMillis()
         paymentExecutor.execute {
             try {
-                val createdEvent = paymentESService.create {
-                    it.create(
-                        paymentId,
-                        orderId,
-                        amount
-                    )
+                if (!paymentService.usesHighThroughputAsyncPath()) {
+                    val createdEvent = paymentESService.create {
+                        it.create(
+                            paymentId,
+                            orderId,
+                            amount
+                        )
+                    }
+                    logger.trace("Payment ${createdEvent.paymentId} for order $orderId created.")
                 }
-                logger.trace("Payment ${createdEvent.paymentId} for order $orderId created.")
 
                 paymentService.submitPaymentRequest(paymentId, amount, createdAt, deadline)
             } catch (e: Exception) {

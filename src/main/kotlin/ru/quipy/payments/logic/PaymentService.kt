@@ -12,6 +12,8 @@ interface PaymentService {
     fun tryReserve(paymentId: UUID, deadline: Long): Long?
 
     fun releaseReservation(paymentId: UUID)
+
+    fun usesHighThroughputAsyncPath(): Boolean
 }
 
 /**
@@ -32,6 +34,8 @@ interface PaymentExternalSystemAdapter {
     fun price(): Int
 
     fun isEnabled(): Boolean
+
+    fun usesHighThroughputAsyncPath(): Boolean
 }
 
 /**

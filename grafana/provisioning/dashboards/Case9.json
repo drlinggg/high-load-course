@@ -1,0 +1,103 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "panels": [
+    {
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "id": 1,
+      "targets": [
+        { "expr": "sum(rate(http_server_requests_seconds_count{uri=~\"/orders.*\"}[1m])) by (uri)", "legendFormat": "{{uri}}", "refId": "A" }
+      ],
+      "title": "Incoming order traffic",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "id": 2,
+      "targets": [
+        { "expr": "rate(payment_executor_completed_tasks_total{service=~\"$service\"}[1m])", "legendFormat": "submitted payments/s", "refId": "A" }
+      ],
+      "title": "Application payment throughput",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "id": 3,
+      "targets": [
+        { "expr": "payment_http_running_calls{service=~\"$service\",accountName=\"acc-12\"}", "legendFormat": "running", "refId": "A" },
+        { "expr": "sum by(protocol) (rate(payment_http_responses_total{service=~\"$service\",accountName=\"acc-12\"}[1m]))", "legendFormat": "{{protocol}} responses/s", "refId": "B" }
+      ],
+      "title": "Async HTTP/2 calls",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "id": 4,
+      "targets": [
+        { "expr": "payment_executor_queue_size{service=~\"$service\"}", "legendFormat": "submission queue", "refId": "A" },
+        { "expr": "payment_pending_payments{service=~\"$service\",accountName=\"acc-12\"}", "legendFormat": "pending admission", "refId": "B" },
+        { "expr": "payment_response_executor_queue_size{service=~\"$service\",accountName=\"acc-12\"}", "legendFormat": "response queue", "refId": "C" }
+      ],
+      "title": "Queues along the request path",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "id": 5,
+      "targets": [
+        { "expr": "payment_executor_active_threads{service=~\"$service\"}", "legendFormat": "submission workers", "refId": "A" },
+        { "expr": "payment_response_executor_active_threads{service=~\"$service\",accountName=\"acc-12\"}", "legendFormat": "response workers", "refId": "B" }
+      ],
+      "title": "Application worker usage",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "fieldConfig": { "defaults": { "unit": "ops" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "id": 6,
+      "targets": [
+        { "expr": "rate(payment_executor_rejections_total{service=~\"$service\"}[1m])", "legendFormat": "rejections/s", "refId": "A" },
+        { "expr": "rate(payment_executor_task_failures_total{service=~\"$service\"}[1m])", "legendFormat": "task failures/s", "refId": "B" },
+        { "expr": "rate(payment_external_timeouts_total{service=~\"$service\",accountName=\"acc-12\"}[1m])", "legendFormat": "timeouts/s", "refId": "C" },
+        { "expr": "sum by(outcome) (rate(payment_external_outcomes_total{service=~\"$service\",accountName=\"acc-12\"}[1m]))", "legendFormat": "{{outcome}}/s", "refId": "D" }
+        ,{ "expr": "rate(payment_response_executor_rejections_total{service=~\"$service\",accountName=\"acc-12\"}[1m])", "legendFormat": "response rejections/s", "refId": "E" }
+      ],
+      "title": "Failures and backpressure",
+      "type": "timeseries"
+    }
+  ],
+  "refresh": "5s",
+  "schemaVersion": 39,
+  "tags": ["case-9", "async", "http2"],
+  "templating": {
+    "list": [
+      {
+        "current": { "selected": false, "text": "cas-m3404-05", "value": "cas-m3404-05" },
+        "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+        "definition": "label_values(payment_executor_pool_size, service)",
+        "hide": 0,
+        "includeAll": false,
+        "label": "service",
+        "name": "service",
+        "query": { "query": "label_values(payment_executor_pool_size, service)", "refId": "StandardVariableQuery" },
+        "refresh": 1,
+        "type": "query"
+      }
+    ]
+  },
+  "time": { "from": "now-10m", "to": "now" },
+  "title": "Case 9: 1k RPS async HTTP/2 pipeline",
+  "uid": "case-9-async-http2",
+  "version": 1
+}

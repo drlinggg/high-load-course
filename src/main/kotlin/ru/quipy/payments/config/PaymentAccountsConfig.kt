@@ -36,6 +36,12 @@ class PaymentAccountsConfig {
     @Value("#{'\${payment.accounts}'.split(',')}")
     lateinit var allowedAccounts: List<String>
 
+    @Value("\${payment.response-executor.pool-size:64}")
+    var responseExecutorPoolSize: Int = 64
+
+    @Value("\${payment.response-executor.queue-capacity:100000}")
+    var responseExecutorQueueCapacity: Int = 100_000
+
     @Bean
     fun accountAdapters(
         paymentService: EventSourcingService<UUID, PaymentAggregate, PaymentAggregateState>,
@@ -63,6 +69,8 @@ class PaymentAccountsConfig {
                     paymentProviderHostPort,
                     token,
                     meterRegistry,
+                    responseExecutorPoolSize,
+                    responseExecutorQueueCapacity,
                 )
             }
     }
