@@ -1,0 +1,76 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "panels": [
+    {
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 0 },
+      "id": 1,
+      "targets": [
+        { "expr": "payment_executor_active_threads{service=~\"$service\"}", "legendFormat": "active", "refId": "A" },
+        { "expr": "payment_executor_pool_size{service=~\"$service\"}", "legendFormat": "pool size", "refId": "B" }
+      ],
+      "title": "Payment executor threads",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 0 },
+      "id": 2,
+      "targets": [
+        { "expr": "payment_executor_queue_size{service=~\"$service\"}", "legendFormat": "queued tasks", "refId": "A" },
+        { "expr": "payment_executor_queue_capacity{service=~\"$service\"}", "legendFormat": "queue capacity", "refId": "B" }
+      ],
+      "title": "Payment executor queue size",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "fieldConfig": { "defaults": { "unit": "ops" }, "overrides": [] },
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 9 },
+      "id": 3,
+      "targets": [
+        { "expr": "rate(payment_executor_completed_tasks_total{service=~\"$service\"}[1m])", "legendFormat": "completed tasks/s", "refId": "A" }
+      ],
+      "title": "Payment executor throughput",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "fieldConfig": { "defaults": { "unit": "ops" }, "overrides": [] },
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 9 },
+      "id": 4,
+      "targets": [
+        { "expr": "rate(payment_executor_rejections_total{service=~\"$service\"}[1m])", "legendFormat": "queue full/s", "refId": "A" },
+        { "expr": "rate(payment_executor_task_failures_total{service=~\"$service\"}[1m])", "legendFormat": "task failures/s", "refId": "B" }
+      ],
+      "title": "Payment executor problems",
+      "type": "timeseries"
+    }
+  ],
+  "refresh": "5s",
+  "schemaVersion": 39,
+  "tags": ["case-8", "thread-pool"],
+  "templating": {
+    "list": [
+      {
+        "current": { "selected": false, "text": "cas-m3404-05", "value": "cas-m3404-05" },
+        "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+        "definition": "label_values(payment_executor_pool_size, service)",
+        "hide": 0,
+        "includeAll": false,
+        "label": "service",
+        "name": "service",
+        "query": { "query": "label_values(payment_executor_pool_size, service)", "refId": "StandardVariableQuery" },
+        "refresh": 1,
+        "type": "query"
+      }
+    ]
+  },
+  "time": { "from": "now-5m", "to": "now" },
+  "title": "Case 8: payment executor thread pool",
+  "uid": "case-8-thread-pool",
+  "version": 1
+}
