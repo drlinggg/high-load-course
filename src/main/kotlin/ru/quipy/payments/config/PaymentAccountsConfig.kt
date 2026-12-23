@@ -7,8 +7,6 @@ import io.micrometer.core.instrument.MeterRegistry
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
-import ru.quipy.core.EventSourcingService
-import ru.quipy.payments.api.PaymentAggregate
 import ru.quipy.payments.logic.*
 import java.net.URI
 import java.net.http.HttpClient
@@ -44,7 +42,7 @@ class PaymentAccountsConfig {
 
     @Bean
     fun accountAdapters(
-        paymentService: EventSourcingService<UUID, PaymentAggregate, PaymentAggregateState>,
+        paymentEventRecorder: PaymentEventRecorder,
         meterRegistry: MeterRegistry,
     ): List<PaymentExternalSystemAdapter> {
         val request = HttpRequest.newBuilder()
@@ -65,7 +63,7 @@ class PaymentAccountsConfig {
             .map {
                 PaymentExternalSystemAdapterImpl(
                     it,
-                    paymentService,
+                    paymentEventRecorder,
                     paymentProviderHostPort,
                     token,
                     meterRegistry,

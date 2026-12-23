@@ -11,8 +11,6 @@ import ru.quipy.common.utils.LeakingBucketRateLimiter
 import ru.quipy.common.utils.OngoingWindow
 import ru.quipy.common.utils.SlidingWindowRateLimiter
 import ru.quipy.common.utils.TokenBucketRateLimiter
-import ru.quipy.core.EventSourcingService
-import ru.quipy.payments.api.PaymentAggregate
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -33,7 +31,7 @@ import java.util.concurrent.atomic.AtomicLong
 
 class PaymentExternalSystemAdapterImpl(
     private val properties: PaymentAccountProperties,
-    private val paymentESService: EventSourcingService<UUID, PaymentAggregate, PaymentAggregateState>,
+    private val paymentEventRecorder: PaymentEventRecorder,
     private val paymentProviderHostPort: String,
     private val token: String,
     meterRegistry: MeterRegistry,
@@ -243,9 +241,12 @@ class PaymentExternalSystemAdapterImpl(
         try {
             logger.trace("[$accountName] Submitting payment request for payment $paymentId")
 
-            paymentESService.update(paymentId) {
-                it.logSubmission(success = true, transactionId, now(), Duration.ofMillis(now() - paymentStartedAt))
-            }
+            paymentEventRecorder.submitted(
+                paymentId,
+                transactionId,
+                now(),
+                Duration.ofMillis(now() - paymentStartedAt),
+            )
 
             logger.trace("[$accountName] Submit: $paymentId , txId: $transactionId")
 
@@ -360,6 +361,9 @@ class PaymentExternalSystemAdapterImpl(
                 }
             }
             submitted = true
+        } catch (e: Exception) {
+            recordProcessing(paymentId, transactionId, false, e.message)
+            throw e
         } finally {
             dispatchPermit?.close()
             if (slotAcquired && !submitted) window.release()
@@ -402,9 +406,7 @@ class PaymentExternalSystemAdapterImpl(
         reason: String?,
     ) {
         if (success) successCounter.increment() else failureCounter.increment()
-        paymentESService.update(paymentId) {
-            it.logProcessing(success, now(), transactionId, reason)
-        }
+        paymentEventRecorder.processed(paymentId, transactionId, success, reason, now())
     }
 
     override fun name() = properties.accountName

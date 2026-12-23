@@ -10,8 +10,6 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
 import ru.quipy.common.utils.CallerBlockingRejectedExecutionHandler
 import ru.quipy.common.utils.NamedThreadFactory
-import ru.quipy.core.EventSourcingService
-import ru.quipy.payments.api.PaymentAggregate
 import java.time.Duration
 import java.util.*
 import java.util.concurrent.LinkedBlockingQueue
@@ -20,7 +18,7 @@ import java.util.concurrent.TimeUnit
 
 @Service
 class OrderPayer(
-    private val paymentESService: EventSourcingService<UUID, PaymentAggregate, PaymentAggregateState>,
+    private val paymentEventRecorder: PaymentEventRecorder,
     private val paymentService: PaymentService,
     meterRegistry: MeterRegistry,
     @Value("\${payment.service-name}") private val serviceName: String,
@@ -88,15 +86,7 @@ class OrderPayer(
         val createdAt = System.currentTimeMillis()
         paymentExecutor.execute {
             try {
-                val createdEvent = paymentESService.create {
-                    it.create(
-                        paymentId,
-                        orderId,
-                        amount
-                    )
-                }
-                logger.trace("Payment ${createdEvent.paymentId} for order $orderId created.")
-
+                paymentEventRecorder.created(paymentId, orderId, amount)
                 paymentService.submitPaymentRequest(paymentId, amount, createdAt, deadline)
             } catch (e: Exception) {
                 failedTasks.increment()
