@@ -15,12 +15,9 @@ class HighLoadDataSourceConfiguration {
         @Value("\${spring.datasource.hikari.minimum-idle:16}") minimumIdle: Int,
         @Value("\${spring.datasource.hikari.maximum-pool-size:64}") maximumPoolSize: Int,
         @Value("\${spring.datasource.hikari.connection-timeout:30000}") connectionTimeout: Long,
-        @Value("\${payment.accounts:acc-12}") paymentAccounts: String,
     ) = InitializingBean {
-        if (paymentAccounts.split(',').map(String::trim) == listOf("acc-12")) {
-            dataSource.maximumPoolSize = maximumPoolSize
-            dataSource.minimumIdle = minimumIdle
-            dataSource.connectionTimeout = connectionTimeout
-        }
+        dataSource.maximumPoolSize = maximumPoolSize
+        dataSource.minimumIdle = minimumIdle
+        dataSource.connectionTimeout = connectionTimeout
     }
 }

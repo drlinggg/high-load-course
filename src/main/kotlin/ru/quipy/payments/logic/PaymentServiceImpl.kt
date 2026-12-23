@@ -30,7 +30,4 @@ class PaymentSystemImpl(
     override fun tryReserve(paymentId: UUID, deadline: Long): Long? = paymentAccounts.first { it.isEnabled() }.tryReserve(paymentId, deadline)
 
     override fun releaseReservation(paymentId: UUID) = paymentAccounts.first { it.isEnabled() }.releaseReservation(paymentId)
-
-    override fun usesHighThroughputAsyncPath(): Boolean =
-        paymentAccounts.filter { it.isEnabled() }.all { it.usesHighThroughputAsyncPath() }
 }

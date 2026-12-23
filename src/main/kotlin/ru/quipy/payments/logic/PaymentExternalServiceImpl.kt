@@ -54,7 +54,6 @@ class PaymentExternalSystemAdapterImpl(
     private val rateLimitPerSec = properties.rateLimitPerSec
     private val submissionRate = rateLimitPerSec.coerceAtLeast(1)
     private val parallelRequests = properties.parallelRequests
-    private val highThroughputAsyncPath = accountName == "acc-12"
     private val pendingPayments = AtomicInteger()
     private val processingBudgetMillis = requestAverageProcessingTime.toMillis()
     private val requestTimeoutMillis = when (accountName) {
@@ -109,6 +108,10 @@ class PaymentExternalSystemAdapterImpl(
         .description("Response and retry tasks rejected by the bounded executor")
         .tags("service", serviceName, "accountName", accountName)
         .register(meterRegistry)
+    private val responseExecutorTaskFailures = Counter.builder("payment_response_executor_task_failures")
+        .description("Response and retry tasks that finished with an exception")
+        .tags("service", serviceName, "accountName", accountName)
+        .register(meterRegistry)
     private val http2ResponseCounter = Counter.builder("payment_http_responses")
         .description("External payment responses by negotiated HTTP protocol")
         .tags("service", serviceName, "accountName", accountName, "protocol", "HTTP_2")
@@ -124,7 +127,14 @@ class PaymentExternalSystemAdapterImpl(
         TimeUnit.MILLISECONDS,
         LinkedBlockingQueue(responseExecutorQueueCapacity),
         NamedThreadFactory("payment-response-executor-$accountName"),
-        ThreadPoolExecutor.AbortPolicy(),
+        { task, executor ->
+            responseExecutorRejections.increment()
+            if (!executor.isShutdown) {
+                task.run()
+            } else {
+                throw RejectedExecutionException("Response executor is shut down")
+            }
+        },
     ).apply { prestartAllCoreThreads() }
 
     override fun tryReserve(paymentId: UUID, deadline: Long): Long? {
@@ -233,10 +243,8 @@ class PaymentExternalSystemAdapterImpl(
         try {
             logger.trace("[$accountName] Submitting payment request for payment $paymentId")
 
-            if (!highThroughputAsyncPath) {
-                paymentESService.update(paymentId) {
-                    it.logSubmission(success = true, transactionId, now(), Duration.ofMillis(now() - paymentStartedAt))
-                }
+            paymentESService.update(paymentId) {
+                it.logSubmission(success = true, transactionId, now(), Duration.ofMillis(now() - paymentStartedAt))
             }
 
             logger.trace("[$accountName] Submit: $paymentId , txId: $transactionId")
@@ -320,8 +328,6 @@ class PaymentExternalSystemAdapterImpl(
                         submitResponseTask {
                             retry(paymentId, amount, paymentStartedAt, deadline, attempt)
                         }
-                    } else if (highThroughputAsyncPath) {
-                        recordProcessing(paymentId, transactionId, result.result, result.message)
                     } else {
                         submitResponseTask {
                             recordProcessing(paymentId, transactionId, result.result, result.message)
@@ -346,8 +352,6 @@ class PaymentExternalSystemAdapterImpl(
                         submitResponseTask {
                             retry(paymentId, amount, paymentStartedAt, deadline, attempt)
                         }
-                    } else if (highThroughputAsyncPath) {
-                        recordProcessing(paymentId, transactionId, false, reason)
                     } else {
                         submitResponseTask {
                             recordProcessing(paymentId, transactionId, false, reason)
@@ -380,15 +384,14 @@ class PaymentExternalSystemAdapterImpl(
 
     override fun isEnabled() = properties.enabled
 
-    override fun usesHighThroughputAsyncPath() = highThroughputAsyncPath
-
     private fun submitResponseTask(task: () -> Unit) {
-        try {
-            responseExecutor.execute(task)
-        } catch (e: RejectedExecutionException) {
-            responseExecutorRejections.increment()
-            failureCounter.increment()
-            logger.error("[$accountName] Response executor queue is full", e)
+        responseExecutor.execute {
+            try {
+                task()
+            } catch (e: Exception) {
+                responseExecutorTaskFailures.increment()
+                logger.error("[$accountName] Response task failed", e)
+            }
         }
     }
 
@@ -399,10 +402,8 @@ class PaymentExternalSystemAdapterImpl(
         reason: String?,
     ) {
         if (success) successCounter.increment() else failureCounter.increment()
-        if (!highThroughputAsyncPath) {
-            paymentESService.update(paymentId) {
-                it.logProcessing(success, now(), transactionId, reason)
-            }
+        paymentESService.update(paymentId) {
+            it.logProcessing(success, now(), transactionId, reason)
         }
     }
 
